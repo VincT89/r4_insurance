@@ -18,7 +18,8 @@ function initPolicyContracts() {
         const fingerprint = form.querySelector('[data-contract-fingerprint]'), refresh = form.querySelector('[data-refresh-contract-schedule]');
         const errors = form.querySelector('[data-contract-errors]'), review = form.elements.contract_reviewed;
         const catalog = JSON.parse(form.querySelector('[data-contract-catalog]').textContent);
-        const ai=JSON.parse(form.querySelector('[data-contract-ai]')?.textContent || '{}'), aiChoice=form.querySelector('[data-use-contract-ai]'), aiUsage=form.querySelector('[data-contract-ai-usage]'), aiRetry=form.querySelector('[data-contract-ai-retry]');
+        const ai = JSON.parse(form.querySelector('[data-contract-ai]')?.textContent || '{}');
+        const aiRead = form.querySelector('[data-contract-ai-read]'), aiUsage = form.querySelector('[data-contract-ai-usage]'), aiRetry = form.querySelector('[data-contract-ai-retry]');
         const transition = form.hasAttribute('data-policy-transition'), renewalSource = form.querySelector('[data-renewal-source]');
         let saveLabel = save.textContent, clearedRenewalNumber = false;
         const initial = Object.fromEntries(Object.keys(contractLabels).map(name => [name, form.elements.namedItem(name)?.value || '']));
@@ -34,7 +35,15 @@ function initPolicyContracts() {
             vehicleDraft.querySelector('[data-contract-vehicle-fields]').hidden=!createVehicle.checked;
             for(const field of vehicleDraft.querySelectorAll('[data-contract-vehicle-field]')) { field.disabled=!createVehicle.checked; field.required=createVehicle.checked && field.dataset.contractVehicleField==='plate'; }
         }
-        function enableSave() { if(aiChoice)aiChoice.disabled=reading || submitting; save.disabled = submitting || reading || !validFile || ((transition || form.elements.titles_mode.value === 'automatic') && !fingerprint.value); }
+        function enableSave() {
+            const unavailable = submitting || reading || !validFile;
+            if (aiRead) {
+                aiRead.disabled = unavailable;
+                aiRead.hidden = Boolean(aiRetry && !aiRetry.hidden);
+            }
+            if (aiRetry) aiRetry.disabled = unavailable;
+            save.disabled = unavailable || ((transition || form.elements.titles_mode.value === 'automatic') && !fingerprint.value);
+        }
         function updateRenewalMode() {
             if(!renewalSource)return;
             const normalize=value=>String(value||'').trim().replace(/\s+/g,' ').toLocaleUpperCase('it');
@@ -172,7 +181,8 @@ function initPolicyContracts() {
                 toggleVehicleFields();
             }
         }
-        async function readFile({retry=false}={}) {
+        async function readFile({useAi = false, retry = false} = {}) {
+            if (useAi && (!ai.ready || !validFile || reading || submitting)) return;
             const current = ++generation;
             readerAbort?.abort(); readerAbort = new AbortController();
             reading = false; validFile = false; review.checked = false; warnings.replaceChildren(); warnings.hidden = true;
@@ -199,7 +209,6 @@ function initPolicyContracts() {
             invalidateSchedule();
             status.textContent = 'Lettura del contratto in corso…';
             try {
-                const useAi=Boolean(ai.ready && aiChoice?.checked);
                 let result, parsed, aiFailure;
                 if(useAi) {
                     status.textContent='Lettura AI del contratto in corso…';
@@ -257,11 +266,11 @@ function initPolicyContracts() {
                 if (current === generation) { reading = false; manual.hidden = true; showFields(); differences(); await renderSchedule(); enableSave(); }
             }
         }
-        fileInput.addEventListener('change', readFile);
+        fileInput.addEventListener('change', () => void readFile());
         createVehicle?.addEventListener('change',()=>{ vehicleChoiceTouched=true; toggleVehicleFields(); differences(); });
         form.addEventListener('change',event=>{ if(['vehicle_id','client_asset_id'].includes(event.target.name)) toggleVehicleFields(); });
-        aiRetry?.addEventListener('click',()=>{ if(!reading)void readFile({retry:true}); });
-        aiChoice?.addEventListener('change',()=>{ if(fileInput.files?.length && !reading) void readFile(); });
+        aiRead?.addEventListener('click', () => void readFile({useAi: true}));
+        aiRetry?.addEventListener('click', () => void readFile({useAi: true, retry: true}));
         manual.addEventListener('click', () => { const pendingAi=aiInFlight===generation; generation++; readerAbort?.abort(); reading = false; manual.hidden = true; showFields(); status.textContent = 'Lettura interrotta. Completa i dati controllando il contratto.'; if(pendingAi && aiUsage) { aiUsage.hidden=false; aiUsage.textContent='La richiesta AI era già partita e potrebbe aver generato un consumo. Verifica AI e consumi prima di ripetere la lettura.'; } void renderSchedule(); enableSave(); });
         refresh.addEventListener('click', () => { review.checked = false; void renderSchedule(); });
         form.addEventListener('input', event => {

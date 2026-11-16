@@ -36,9 +36,9 @@
                             @foreach(\App\Models\InsuranceQuoteCase::PURPOSES as $value=>$label)<option value="{{ $value }}" @selected($oldText('purpose',$purpose)===$value)>{{ $label }}</option>@endforeach
                         </select>
                     </x-form-group>
-                    <x-form-group label="Nome del richiedente" name="requester_name">
-                        <input name="requester_name" class="form-in" data-quote-requester value="{{ $oldText('requester_name',$client->name) }}" maxlength="255">
-                        <p class="u-text-meta">Il campo riprende il nome del cliente. Puoi indicare un’altra persona.</p>
+                    <x-form-group label="Nome del richiedente" for="quote-requester-name">
+                        <input id="quote-requester-name" class="form-in" data-quote-requester value="{{ $client->name }}" aria-describedby="quote-requester-help" readonly>
+                        <p id="quote-requester-help" class="u-text-meta">Nome o ragione sociale dall’anagrafica del cliente selezionato.</p>
                     </x-form-group>
                 </div>
                 <details class="quote-disclosure" x-ref="sourceFields" @if($showSource) open @endif @invalid.capture="$el.open = true">

@@ -41,7 +41,7 @@ class QuoteRequestContextTest extends TestCase
     }
     private function emailInput(array $extra=[]): array { return array_replace(['supplier_company_id'=>$this->company->id,'subject'=>'Richiesta coperture','body'=>'Buongiorno, si richiede la proposta per le coperture concordate con il cliente.'],$extra); }
 
-    public function test_requester_defaults_to_the_selected_client_and_survives_a_validation_error_after_a_client_change(): void
+    public function test_requester_uses_the_selected_client_after_a_client_change_or_a_forged_input(): void
     {
         $this->assertSame($this->client->name, $this->createCase()->requester_name);
         $other = Client::factory()->create();
@@ -50,20 +50,23 @@ class QuoteRequestContextTest extends TestCase
             'client_id'=>$other->id, 'subject'=>'', 'requester_name'=>'Referente dimostrativo',
         ]))->assertSessionHasErrors('subject');
         $this->get($start)->assertOk()->assertViewHas('client', fn($client) => $client->is($other))
-            ->assertSee('value="Referente dimostrativo"', false);
+            ->assertSee('data-quote-requester value="'.e($other->name).'" aria-describedby="quote-requester-help" readonly', false)
+            ->assertDontSee('Referente dimostrativo');
+        $case = $this->createCase(['client_id'=>$other->id, 'requester_name'=>'Referente dimostrativo']);
+        $this->assertSame($other->name, $case->requester_name);
     }
 
     public function test_optional_documents_and_current_contract_never_change_existing_policy(): void
     {
         $policy=$this->policy(); $before=$policy->refresh()->getAttributes();
-        $case=$this->createCase(['current_policy_id'=>$policy->id,'requester_name'=>'Luca Valdoro','current_coverages'=>'Responsabilità civile','additional_coverages'=>'Cristalli e furto','notes'=>'Nota riservata agli operatori','current_policy_snapshot'=>['number'=>'FALSO']]);
+        $case=$this->createCase(['current_policy_id'=>$policy->id,'current_coverages'=>'Responsabilità civile','additional_coverages'=>'Cristalli e furto','notes'=>'Nota riservata agli operatori','current_policy_snapshot'=>['number'=>'FALSO']]);
         $this->assertSame($before,$policy->fresh()->getAttributes());
         $this->assertSame($policy->number,$case->current_policy_snapshot['number']);
         $this->assertSame(0,$case->documents()->count());
         $this->assertStringNotContainsString($policy->number,DB::table('insurance_quote_cases')->where('id',$case->id)->value('current_policy_snapshot'));
         $policy->update(['number'=>'SA-2026-816']);
         $this->assertSame('SA-2026-815',$case->fresh()->current_policy_snapshot['number']);
-        $this->get(route('quotes.emails.create',$case))->assertOk()->assertSee('Cristalli e furto')->assertSee('Responsabilità civile')->assertSee('Luca Valdoro')->assertSee('SA-2026-815')->assertDontSee('Nota riservata agli operatori');
+        $this->get(route('quotes.emails.create',$case))->assertOk()->assertSee('Cristalli e furto')->assertSee('Responsabilità civile')->assertSee($this->client->name)->assertSee('SA-2026-815')->assertDontSee('Nota riservata agli operatori');
         $this->get(route('quotes.create',['client_id'=>$this->client->id]))->assertOk()->assertSee('Coperture aggiuntive desiderate')->assertSee('Documento d’identità del richiedente');
         $this->createCase(['current_policy_reference'=>'Compagnia esterna / contratto 000045','additional_coverages'=>'Danni da acqua']);
         $this->createCase();
@@ -116,6 +119,12 @@ class QuoteRequestContextTest extends TestCase
         $this->get($list)->assertOk()->assertSee('Preventivi / '.$this->client->name)->assertSee($create,false)
             ->assertSee('href="'.$list.'">Azzera filtri',false)
             ->assertViewHas('cases',fn($cases)=>$cases->modelKeys()===[$own->id]);
+        $this->get(route('quotes.offers',['client'=>$this->client->id]))->assertOk()
+            ->assertSee('href="'.$list.'">Pratiche preventivo',false);
+        $this->get(route('quotes.offers',['case'=>$own->id]))->assertOk()
+            ->assertSee('href="'.$list.'">Pratiche preventivo',false);
+        $this->get(route('quotes.offers'))->assertOk()
+            ->assertSee('href="'.route('quotes.index').'">Pratiche preventivo',false);
         $this->get($create)->assertOk()->assertViewHas('client',fn($client)=>$client->is($this->client))->assertSee($list,false);
         $this->get(route('clients.policies.create',$this->client))->assertOk()->assertSee($list,false);
         $this->get(route('quotes.index',['client'=>999999]))->assertNotFound();

@@ -20,10 +20,36 @@
   {{-- TOAST (flash messages) --}}
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <div class="shell" id="shell" 
-       x-data="{ sidebarOpen: window.innerWidth >= 1024 }" 
-       @resize.window="sidebarOpen = window.innerWidth >= 1024"
-       @keydown.escape.window="if (window.innerWidth < 1024) sidebarOpen = false"
+  <div class="shell" id="shell"
+       x-data="{
+         desktop: true,
+         sidebarOpen: true,
+         init() { this.syncSidebar() },
+         syncSidebar() {
+           const desktop = window.matchMedia('(min-width: 1024px)').matches;
+           if (this.desktop === desktop) return;
+           this.desktop = desktop;
+           this.sidebarOpen = desktop;
+         },
+         toggleSidebar() {
+           if (this.desktop) {
+             this.sidebarOpen = !this.sidebarOpen;
+             setTimeout(() => window.refreshAppLayout(), 350);
+           } else if (this.sidebarOpen) {
+             this.closeMobileMenu();
+           } else {
+             this.sidebarOpen = true;
+             this.$nextTick(() => this.$refs.sidebarToggle.focus({preventScroll: true}));
+           }
+         },
+         closeMobileMenu() {
+           if (this.desktop || !this.sidebarOpen) return;
+           this.sidebarOpen = false;
+           this.$nextTick(() => this.$refs.mobileMenuTrigger.focus({preventScroll: true}));
+         }
+       }"
+       @resize.window="syncSidebar()"
+       @keydown.escape.window="closeMobileMenu()"
        :class="sidebarOpen ? 'expanded' : ''">
 
     {{-- TOPBAR --}}
@@ -32,7 +58,8 @@
         <button
           type="button"
           class="mobile-menu-toggle"
-          @click="sidebarOpen = !sidebarOpen; setTimeout(() => window.refreshAppLayout(), 350)"
+          x-ref="mobileMenuTrigger"
+          @click="toggleSidebar()"
           :aria-expanded="sidebarOpen.toString()"
           aria-controls="app-sidebar"
           :aria-label="sidebarOpen ? 'Chiudi menu di navigazione' : 'Apri menu di navigazione'"
@@ -107,7 +134,8 @@
       x-show="sidebarOpen"
       x-transition.opacity
       x-cloak
-      @click="sidebarOpen = false"
+      @click="closeMobileMenu()"
+      tabindex="-1"
       aria-label="Chiudi menu di navigazione"
     ></button>
 
@@ -116,14 +144,15 @@
       class="sidebar"
       id="app-sidebar"
       aria-label="Navigazione principale"
-      :aria-hidden="(!sidebarOpen && window.innerWidth < 1024).toString()"
-      :inert="!sidebarOpen && window.innerWidth < 1024"
-      @click="if ($event.target.closest('a') && window.innerWidth < 1024) sidebarOpen = false"
+      :aria-hidden="(!sidebarOpen && !desktop).toString()"
+      :inert="!sidebarOpen && !desktop"
+      @click="if ($event.target.closest('a')) closeMobileMenu()"
     >
       <button
         type="button"
         class="sidebar-toggle"
-        @click="sidebarOpen = !sidebarOpen; setTimeout(() => window.refreshAppLayout(), 350)"
+        x-ref="sidebarToggle"
+        @click="toggleSidebar()"
         :aria-expanded="sidebarOpen.toString()"
         aria-controls="app-sidebar"
         :aria-label="sidebarOpen ? 'Chiudi menu di navigazione' : 'Apri menu di navigazione'"

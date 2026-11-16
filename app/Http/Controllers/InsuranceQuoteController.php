@@ -46,7 +46,6 @@ class InsuranceQuoteController extends Controller
             'insurance_branch_id'=>['required','integer',Rule::exists('insurance_branches','id')->where('status','active')],
             'insurance_subbranch_id'=>['nullable','integer',Rule::exists('insurance_subbranches','id')->where('insurance_branch_id',$request->input('insurance_branch_id'))->where('status','active')],
             'subject'=>['required','string','max:255'],'notes'=>['nullable','string','max:5000'],
-            'requester_name'=>['nullable','string','max:255'],
             'current_policy_id'=>[Rule::requiredIf(in_array($request->input('purpose'),['replacement','addition'],true)),'nullable','integer',Rule::exists('insurance_policies','id')->where('client_id',$request->input('client_id'))],
             'current_policy_reference'=>['nullable','string','max:500',Rule::prohibitedIf($request->filled('current_policy_id'))],
             'current_coverages'=>['nullable','string','max:5000'],
@@ -58,7 +57,7 @@ class InsuranceQuoteController extends Controller
         try {
             $case=DB::transaction(function () use ($client,$values,$request,$documents,$uploads,&$stored) {
                 $client=Client::current()->whereKey($client->id)->lockForUpdate()->firstOrFail();
-                $values['requester_name'] ??= $client->name;
+                $values['requester_name'] = $client->name;
                 $policy=!empty($values['current_policy_id']) ? $client->policies()->whereKey($values['current_policy_id'])->lockForUpdate()->firstOrFail() : null;
                 if (in_array($values['purpose']??'new',['replacement','addition'],true)) {
                     app(\App\Services\InsurancePolicyChanges::class)->check($policy,$values['purpose']);

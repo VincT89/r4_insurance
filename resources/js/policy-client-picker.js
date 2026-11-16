@@ -29,6 +29,7 @@ function initPolicyClientPicker() {
         let selectedName = selected.value ? search.value : '';
         function showSelected() {
             search.value = selectedName;
+            if (requester) requester.value = selectedName;
             results.replaceChildren();
             if (keep) keep.hidden = true;
             form.dataset.clientPending = 'false';
@@ -50,14 +51,11 @@ function initPolicyClientPicker() {
         async function choose(client) {
             if (String(client.id) === selected.value) { ++generation; pending?.abort(); loading = false; showSelected(); return true; }
             const replacingClient = Boolean(selected.value);
-            const customRequester = Boolean(requester?.value.trim() && requester.value.trim() !== selectedName);
             const linked = replacingClient && hasLinkedData();
-            if (replacingClient && (linked || customRequester)) {
-                const changes = [];
-                if (deferred) changes.push('Verifica il contratto caricato e riseleziona il veicolo o il bene collegato.');
-                else if (linked) changes.push('Veicolo, polizza, classe, destinatari e allegati selezionati verranno rimossi dalla compilazione.');
-                if (customRequester) changes.push('Il richiedente prenderà il nome del nuovo cliente.');
-                if (!window.confirm(`Cambiare cliente da ${selectedName} a ${client.name}? ${changes.join(' ')}`)) {
+            if (linked) {
+                const changes = deferred ? 'Verifica il contratto caricato e riseleziona il veicolo o il bene collegato.'
+                    : 'Veicolo, polizza, classe, destinatari e allegati selezionati verranno rimossi dalla compilazione.';
+                if (!window.confirm(`Cambiare cliente da ${selectedName} a ${client.name}? ${changes}`)) {
                     ++generation; pending?.abort(); loading = false; showSelected(); return false;
                 }
             }
@@ -79,8 +77,7 @@ function initPolicyClientPicker() {
                 resetLinks({preserveRecipients: !replacingClient});
                 deferClient(false);
                 selected.value = String(client.id);
-                selectedName = client.name;
-                if (requester && (replacingClient || !customRequester)) requester.value = client.name;
+                selectedName = data.client.name;
                 for (const vehicle of data.vehicles) {
                     const option = new Option([vehicle.plate, vehicle.make, vehicle.model].filter(Boolean).join(' / '), vehicle.id);
                     option.dataset.cu = vehicle.merit_class_cu || '';

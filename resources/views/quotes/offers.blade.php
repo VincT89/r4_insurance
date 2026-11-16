@@ -1,5 +1,13 @@
 <x-app-layout title="Preventivi">
-    <x-page-header><x-slot:title>Preventivi</x-slot:title><x-slot:meta>{{ $case ? $case->subject.' · '.$case->client->name : 'Riepilogo delle offerte ricevute e delle risposte attese.' }}</x-slot:meta><x-slot:actions>@can('create',\App\Models\Client::class)<a class="btn btn-p" href="{{ route('quotes.offers.upload', $case ? ['case'=>$case->id] : []) }}">Carica offerte</a>@endcan<a class="btn btn-g" href="{{ route('quotes.index') }}">Pratiche preventivo</a></x-slot:actions></x-page-header>
+    @php($clientId = $case?->client_id ?? ($filters['client'] ?? null))
+    <x-page-header>
+        <x-slot:title>Preventivi</x-slot:title>
+        <x-slot:meta>{{ $case ? $case->subject.' · '.$case->client->name : 'Riepilogo delle offerte ricevute e delle risposte attese.' }}</x-slot:meta>
+        <x-slot:actions>
+            @can('create',\App\Models\Client::class)<a class="btn btn-p" href="{{ route('quotes.offers.upload', $case ? ['case'=>$case->id] : []) }}">Carica offerte</a>@endcan
+            <a class="btn btn-g" href="{{ route('quotes.index', $clientId ? ['client'=>$clientId] : []) }}">Pratiche preventivo</a>
+        </x-slot:actions>
+    </x-page-header>
     @if(($filters['client']??null) && !$case)<p>Elenco limitato al cliente selezionato. <a href="{{ route('quotes.offers') }}">Mostra tutti i preventivi</a></p>@endif
     <form method="GET" action="{{ route('quotes.offers') }}" class="client-search-form" aria-label="Filtra offerte" data-list-filters>
         @if($case)<input type="hidden" name="case" value="{{ $case->id }}">@endif
