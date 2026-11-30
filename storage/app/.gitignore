@@ -1,0 +1,5 @@
+*
+!.gitignore
+!attachments/
+!private/
+!public/

@@ -1,8 +1,8 @@
 *.log
 .DS_Store
 .env
-.env.backup
-.env.production
+.env.*
+!/.env.example
 .phpactor.json
 .phpunit.result.cache
 /.cursor/
@@ -15,6 +15,7 @@
 /node_modules
 /public/build
 /public/hot
+/public/vendor/ocr/
 /public/vendor/pdfjs/
 /public/storage
 /storage/*.key
@@ -26,8 +27,9 @@ Homestead.yaml
 Thumbs.db
 
 /database/database.sqlite
-/database/*.sqlite
-/storage/framework/
-/storage/logs/
+/database/**/*.sqlite*
+/database/**/*.db*
+/database/**/*.sql*
+/r4-insurance-*.zip
 /work/
 __pycache__/

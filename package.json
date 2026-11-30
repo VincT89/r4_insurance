@@ -4,7 +4,7 @@
     "type": "module",
     "scripts": {
         "prebuild": "node scripts/prepare-ocr.mjs && node scripts/prepare-excel.mjs && node scripts/prepare-pdf.mjs",
-        "predev": "node scripts/prepare-excel.mjs && node scripts/prepare-pdf.mjs",
+        "predev": "node scripts/prepare-ocr.mjs && node scripts/prepare-excel.mjs && node scripts/prepare-pdf.mjs",
         "build": "vite build",
         "dev": "vite",
         "pretest:tables": "node scripts/prepare-excel.mjs",
